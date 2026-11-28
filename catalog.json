@@ -1,0 +1,18 @@
+{
+  "category": "utilities",
+  "short_description": "Share your Wi-Fi, links and contact card as QR codes on the back display.",
+  "description": "@CATALOG.md",
+  "changelog": "First release: guest Wi-Fi, up to three links and a contact card as scannable QR codes, with automatic rotation and a privacy toggle.",
+  "screenshots": [
+    "screenshots/front-7.png",
+    "screenshots/front-1.png",
+    "screenshots/front-9.png",
+    "screenshots/front-6.png"
+  ],
+  "back_screenshots": [
+    "screenshots/back-7.png",
+    "screenshots/back-1.png",
+    "screenshots/back-9.png",
+    "screenshots/back-6.png"
+  ]
+}

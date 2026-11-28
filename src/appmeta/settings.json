@@ -1,0 +1,78 @@
+{
+  "format_version": 1,
+  "version": 2,
+  "fields": {
+    "wifi": {
+      "type": "group",
+      "label": "Guest Wi-Fi",
+      "fields": {
+        "ssid": { "type": "string", "label": "Network name (leave empty to hide)", "default": "", "max_length": 32 },
+        "password": { "type": "string", "label": "Password (use a guest network)", "default": "", "max_length": 63 },
+        "security": {
+          "type": "enum",
+          "label": "Security",
+          "default": "WPA",
+          "options": [
+            { "value": "WPA", "label": "WPA / WPA2 / WPA3" },
+            { "value": "WEP", "label": "WEP" },
+            { "value": "nopass", "label": "Open (no password)" }
+          ]
+        },
+        "hidden": { "type": "boolean", "label": "Hidden network", "default": false },
+        "show_password": { "type": "boolean", "label": "Also write the password on the back display", "default": false }
+      }
+    },
+    "link1": {
+      "type": "group",
+      "label": "Link 1",
+      "fields": {
+        "label": { "type": "string", "label": "Label, e.g. Book a call", "default": "", "max_length": 20 },
+        "url": { "type": "string", "label": "URL (leave empty to hide)", "default": "", "max_length": 100 }
+      }
+    },
+    "link2": {
+      "type": "group",
+      "label": "Link 2",
+      "fields": {
+        "label": { "type": "string", "label": "Label", "default": "", "max_length": 20 },
+        "url": { "type": "string", "label": "URL (leave empty to hide)", "default": "", "max_length": 100 }
+      }
+    },
+    "link3": {
+      "type": "group",
+      "label": "Link 3",
+      "fields": {
+        "label": { "type": "string", "label": "Label", "default": "", "max_length": 20 },
+        "url": { "type": "string", "label": "URL (leave empty to hide)", "default": "", "max_length": 100 }
+      }
+    },
+    "contact": {
+      "type": "group",
+      "label": "Contact card",
+      "fields": {
+        "name": { "type": "string", "label": "Name (leave empty to hide)", "default": "", "max_length": 40 },
+        "company": { "type": "string", "label": "Company or title", "default": "", "max_length": 40 },
+        "phone": { "type": "string", "label": "Phone", "default": "", "max_length": 20 },
+        "email": { "type": "string", "label": "E-mail", "default": "", "max_length": 50 },
+        "website": { "type": "string", "label": "Website", "default": "", "max_length": 60 }
+      }
+    },
+    "display": {
+      "type": "group",
+      "label": "Display",
+      "fields": {
+        "rotate": {
+          "type": "enum",
+          "label": "Change card automatically",
+          "default": "0",
+          "options": [
+            { "value": "0", "label": "Off" },
+            { "value": "10", "label": "Every 10 seconds" },
+            { "value": "30", "label": "Every 30 seconds" },
+            { "value": "60", "label": "Every minute" }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "app.foxanthrope.scan_me",
+  "name": "Scan Me",
+  "version": "0.2.0",
+  "api_version": "27.14.0",
+  "heap_size_kib": 192,
+  "description": "Turns the back display into a QR sign: guest Wi-Fi, links and your contact card, scanned with a phone camera.",
+  "author": "Foxanthrope"
+}

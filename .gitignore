@@ -1,0 +1,32 @@
+node_modules
+dist
+*.log
+
+# Yarn 2+ install state, rebuilt on every install
+.yarn/install-state.gz
+
+# Vite reads these, and they tend to hold secrets
+.env
+.env.*
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?
+
+# Kept out of the public repository by BUSY Bar Emulator
+.busy/
+submission/
+._*
+Thumbs.db
+desktop.ini
+/screenshots/front-7@8x.png
+/screenshots/front-9@8x.png
+/screenshots/back-1@8x.png
+/screenshots/back-6@8x.png
+/screenshots/back-7@8x.png
+/screenshots/back-9@8x.png
+/screenshots/front-1@8x.png
+/screenshots/front-6@8x.png
