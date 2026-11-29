@@ -26,7 +26,7 @@ interface Card {
   title: string; // shown big, front and back
   detail: string; // a short line under it on the back
   extra: string; // an optional second line on the back (the Wi-Fi password, when asked for)
-  payload: string; // what the QR code holds
+  payload: string; // what the QR code holds; empty: a message only, no code
 }
 
 /** The QR code of a card, drawn once and kept: encoding a large code takes a moment on the bar. */
@@ -200,14 +200,29 @@ function rotateSeconds(values: SettingsValues): number {
   return n > 0 ? n : 0;
 }
 
-/** Shown while nothing is set up, so the app is never empty. */
-const DEMO: Card = {
-  kind: "link",
-  title: "SET ME UP",
-  detail: "busy.app",
-  extra: "",
-  payload: "https://busy.app",
-};
+/** The address of every BUSY Bar on its USB-Ethernet link. */
+const USB_ADDRESS = "10.0.4.20";
+
+/**
+ * Shown while nothing is set up, so the app is never empty. On Wi-Fi the code opens this BUSY Bar's own web page,
+ * where the app's settings are; without Wi-Fi it tells how to reach that page over USB.
+ */
+function setupCard(ip: string): Card {
+  return ip
+    ? { kind: "link", title: "SET ME UP", detail: ip, extra: "Scan on the same Wi-Fi", payload: `http://${ip}/` }
+    : { kind: "link", title: "SET ME UP", detail: "Plug me in by USB", extra: `then open ${USB_ADDRESS}`, payload: "" };
+}
+
+/** The BUSY Bar's address on Wi-Fi, or "" when it is not connected or did not answer. */
+async function wifiAddress(): Promise<string> {
+  try {
+    const status = await device.WifiStatusGet();
+    const ip = status && status.state === "connected" && status.ip_config ? status.ip_config.address || "" : "";
+    return /^[0-9a-f.:]{3,45}$/i.test(ip) && ip !== "0.0.0.0" ? ip : "";
+  } catch {
+    return "";
+  }
+}
 
 // --- State ------------------------------------------------------------------------------------------
 interface View {
@@ -223,6 +238,7 @@ interface View {
 function artFor(v: View, i: number): Art {
   const known = v.arts[i];
   if (known) return known;
+  if (!v.cards[i].payload) return { xpm: null, px: 0 }; // a message card: nothing to encode
   const qr = encodeQr(v.cards[i].payload);
   let art: Art = { xpm: null, px: 0 };
   if (qr) {
@@ -238,8 +254,8 @@ function artFor(v: View, i: number): Art {
 // --- Drawing ----------------------------------------------------------------------------------------
 let drawing = false;
 let pending = false;
-/** Which of "b_qr" / "b_frame" is on the back now: they share a place but not a type. */
-let backShape: "b_qr" | "b_frame" | null = null;
+/** Ids of the back elements drawn last time: those the next screen does not use are cleared. */
+let backShown: string[] = [];
 /** Ids of the front dots drawn last time, so the extra ones go away when there are fewer cards. */
 let dotsShown = 0;
 
@@ -247,11 +263,11 @@ function frontElements(v: View, card: Card, art: Art): object[] {
   const color = ACCENT[card.kind];
   let hint = "SCAN BACK >";
   let hintColor = color;
-  if (v.demo) hint = "SEE SETTINGS";
+  if (v.demo) hint = card.payload ? "SCAN BACK >" : `USB ${USB_ADDRESS}`;
   else if (v.hidden) {
     hint = "HIDDEN - OK";
     hintColor = FAINT;
-  } else if (!art.xpm) {
+  } else if (!art.xpm && card.payload) {
     hint = "TOO LONG";
     hintColor = RED;
   } else if (v.rotate > 0 && v.cards.length > 1 && v.paused) {
@@ -303,7 +319,14 @@ function backElements(v: View, card: Card, art: Art): object[] {
   const text = (id: string, t: string, font: string, color: string, y: number) =>
     els.push({ id, type: "text", text: t || " ", font, color, x: panelX, y, align: "top_left", width, scroll_rate: 600, scroll_start_delay: 1500 });
 
-  if (v.hidden) {
+  if (!v.hidden && card.payload === "") {
+    // A message card (nothing set up, no Wi-Fi): no code area, the lines centred on the whole display.
+    const line = (id: string, t: string, font: string, color: string, y: number) =>
+      els.push({ id, type: "text", text: t || " ", font, color, x: 74, y, align: "center" });
+    line("b_m_title", ascii(card.title, 24), "bold", WHITE, 14);
+    line("b_m_detail", ascii(card.detail, 30), "small", DIM, 34);
+    line("b_m_extra", ascii(card.extra, 30), "small", DIM, 46);
+  } else if (v.hidden) {
     els.push({ id: "b_frame", type: "rectangle", x: 3, y: 3, width: 74, height: 74, fill: "none", border_width: 1, border_color: FAINT, align: "top_left" });
     text("b_title", "PRIVATE", "bold", WHITE, 16);
     text("b_detail", "Code hidden", "small", DIM, 32);
@@ -317,9 +340,11 @@ function backElements(v: View, card: Card, art: Art): object[] {
       els.push({ id: "b_frame", type: "rectangle", x: 3, y: 3, width: 74, height: 74, fill: "none", border_width: 1, border_color: DIM, align: "top_left" });
     }
     text("b_title", ascii(card.title, 24), "bold", WHITE, 16);
-    // Too long to scan: the name stays readable and the line below says how much to cut.
-    text("b_detail", art.xpm ? ascii(card.detail, 64) : `${ascii(card.detail, 40)} - too long`, "small", DIM, 32);
-    text("b_extra", art.xpm ? ascii(card.extra, 80) : `Remove ${utf8(card.payload).length - MAX_QR_BYTES} chars`, "small", DIM, 44);
+    // Too long to scan: the name stays readable and the line below says how much to cut. A card with no payload is
+    // a message: its lines are shown as they are.
+    const tooLong = !art.xpm && card.payload !== "";
+    text("b_detail", tooLong ? `${ascii(card.detail, 40)} - too long` : ascii(card.detail, 64), "small", DIM, 32);
+    text("b_extra", tooLong ? `Remove ${utf8(card.payload).length - MAX_QR_BYTES} chars` : ascii(card.extra, 80), "small", DIM, 44);
     text("b_hint", art.xpm ? "SCAN ME" : "", "tiny", FAINT, 58);
   }
   text("b_count", v.cards.length > 1 ? `${v.index + 1}/${v.cards.length}` : "", "tiny", FAINT, 68);
@@ -340,14 +365,13 @@ async function draw(v: View): Promise<void> {
       const art = artFor(v, v.index);
       const back = backElements(v, card, art);
       const elements = [...frontElements(v, card, art), ...back];
-      const shape = back.some((e) => (e as { id: string }).id === "b_qr") ? "b_qr" : "b_frame";
-      const gone: string[] = [];
-      if (backShape !== null && backShape !== shape) gone.push(backShape);
+      const ids = back.map((e) => (e as { id: string }).id);
+      const gone = backShown.filter((id) => ids.indexOf(id) < 0); // e.g. the code area when a message comes up
       const dots = v.cards.length > 1 ? v.cards.length : 0;
       for (let i = dots; i < dotsShown; i++) gone.push(`f_dot${i}`);
       if (gone.length > 0) await device.DisplayClear({ application_name: APP, element_ids: gone } as never);
       await device.DisplayDraw({ application_name: APP, priority: 50, elements } as never);
-      backShape = shape;
+      backShown = ids;
       dotsShown = dots;
     } while (pending);
   } finally {
@@ -359,7 +383,8 @@ async function draw(v: View): Promise<void> {
 function main(): void {
   const report = (err: unknown) => console.error(`${APP}: ${err instanceof Error ? err.message : String(err)}`);
 
-  const view: View = { cards: [DEMO], arts: [], index: 0, hidden: false, demo: true, rotate: 0, paused: false };
+  let setupIp = "";
+  const view: View = { cards: [setupCard("")], arts: [], index: 0, hidden: false, demo: true, rotate: 0, paused: false };
   let stopped = false;
   let lastValues = "";
   let rotateTimer: ReturnType<typeof setInterval> | null = null;
@@ -419,7 +444,7 @@ function main(): void {
     lastValues = key;
     const cards = buildCards(v);
     view.demo = cards.length === 0;
-    view.cards = view.demo ? [DEMO] : cards;
+    view.cards = view.demo ? [setupCard(setupIp)] : cards;
     view.arts = [];
     tried = [];
     view.index = Math.min(view.index, view.cards.length - 1);
@@ -430,11 +455,31 @@ function main(): void {
     prepTimer = setTimeout(prepareNext, 300); // after the first card is on screen
   };
 
-  void loadValues().then(apply).catch(report);
+  /** While nothing is set up, looks up the bar's Wi-Fi address and updates the setup card when it changes. */
+  const checkAddress = () => {
+    if (stopped || !view.demo) return;
+    void wifiAddress().then((ip) => {
+      if (stopped || !view.demo || ip === setupIp) return;
+      setupIp = ip;
+      view.cards = [setupCard(ip)];
+      view.arts = [];
+      tried = [];
+      view.index = 0;
+      redraw();
+    });
+  };
+
+  void loadValues()
+    .then((values) => {
+      apply(values);
+      checkAddress();
+    })
+    .catch(report);
   pollTimer = setInterval(() => {
     void loadValues()
       .then((values) => {
         if (values) apply(values); // a missed answer keeps what is on screen
+        checkAddress();
       })
       .catch(report);
   }, SETTINGS_POLL_MS);
